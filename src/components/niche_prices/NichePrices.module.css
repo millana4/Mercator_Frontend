@@ -1,0 +1,46 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* подзаголовок - как «Референс» и остальные в описании ниши */
+.label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin-top: 4px;
+}
+
+.price {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.caption {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.value {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}

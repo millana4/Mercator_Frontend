@@ -1,10 +1,11 @@
 // ---------- График анализа поисковой выдачи: повторяемость за сутки, отклонения, погода ----------
-import { useState } from 'react';
-import { SEARCH_DYNAMICS_LABELS as L } from '../../constants/labels';
+import { useEffect, useRef, useState } from 'react';
+import { SEARCH_DYNAMICS_LABELS as L, searchStrataMore } from '../../constants/labels';
 import {
   fmtDayMonth, fmtNum1, fmtPct, fmtPct1, fmtPrecip, fmtRunDay, fmtTemp, fmtTempShort, fmtWeekday,
 } from '../../utils/format';
 import ChartTooltip from '../chart_tooltip/ChartTooltip';
+import tipStyles from '../chart_tooltip/ChartTooltip.module.css';
 import InfoTooltip from '../info_tooltip/InfoTooltip';
 import styles from './SearchDynamicsChart.module.css';
 
@@ -41,6 +42,35 @@ const CLOUD_PATH = 'M -10 5 A 4.5 4.5 0 0 1 -9 -3.5 A 6.5 6.5 0 0 1 3 -6 '
 const DROP_PATH = 'M 0 -2.6 C 1.6 -0.2 2 1 0 2.4 C -2 1 -1.6 -0.2 0 -2.6 Z';
 
 const has = (v) => v !== null && v !== undefined;
+
+// Плашка последней точки показывается всегда, справа-снизу от точки (слева, если точка
+// близко к левому краю графика); если плашка не помещается в окно - страница один раз
+// плавно прокручивается, чтобы низ плашки встал на низ окна.
+const PIN_GAP = 16;            // отступ плашки от точки вниз, px
+const PIN_LEFT_FRAC = 0.34;    // точка левее этой доли ширины - плашка идёт вправо от неё
+const PIN_VISIBLE_SHARE = 0.5; // подгонка срабатывает, когда график виден хотя бы наполовину
+
+// Запросов в плашке точки; остальные - текст «и ещё N» (не кнопка)
+const STRATA_SHOWN_GRAY = 5;   // серая точка
+const STRATA_SHOWN_RED = 10;   // красная точка (отклонение)
+
+// Запросы точки, по которым выдача изменилась сильнее обычного (status low). Запросы со
+// стабильной выдачей (high) не показываются. Список приходит из API отсортированным по силе.
+const changedStrata = (p) => (p.strata || []).filter((s) => s.status === 'low');
+
+function StrataList({ title, strata, limit }) {
+  if (strata.length === 0) return null;
+  const queries = [...new Set(strata.map((s) => s.query || s.item).filter(Boolean))];
+  if (queries.length === 0) return null;
+  const rest = queries.length - limit;
+  return (
+    <div className={styles.strata}>
+      <div><b>{title}</b></div>
+      {queries.slice(0, limit).map((q) => <div key={q}>• {q}</div>)}
+      {rest > 0 && <div>{searchStrataMore(rest)}</div>}
+    </div>
+  );
+}
 
 function tempFill(t) {
   if (!has(t)) return 'transparent';
@@ -113,6 +143,8 @@ function WeatherIcon({ sky, precip, x, y }) {
 
 function SearchDynamicsChart({ points, weather, periodFrom, periodTo }) {
   const [tooltip, setTooltip] = useState(null);
+  const plotRef = useRef(null);
+  const pinRef = useRef(null);
 
   const inPeriod = (t) => t >= periodFrom.getTime() && t <= periodTo.getTime();
   const slice = points
@@ -123,6 +155,31 @@ function SearchDynamicsChart({ points, weather, periodFrom, periodTo }) {
     .map((w) => ({ ...w, t: new Date(w.run_at).getTime() }))
     .filter((w) => inPeriod(w.t))
     .sort((a, b) => a.t - b.t);
+
+  // Плашка показывается у последней вычисленной точки ряда, если она попала в период
+  const seriesLastT = Math.max(...points.map((p) => new Date(p.run_at).getTime()));
+  const lastPoint = slice.length > 0 ? slice[slice.length - 1] : null;
+  const pinned = lastPoint && lastPoint.t === seriesLastT ? lastPoint : null;
+  const pinnedKey = pinned ? pinned.run_at : null;
+
+  // Один раз, когда график попал в окно: плашка не помещается - прокрутка вниз на недостающее
+  // (верх плашки остаётся в окне), плавно - так же, как выравниваются остальные блоки
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!pinnedKey || !plot || typeof IntersectionObserver === 'undefined') return undefined;
+    let done = false;
+    const io = new IntersectionObserver(([entry]) => {
+      if (done || !entry.isIntersecting) return;
+      done = true;
+      const tip = pinRef.current;
+      if (!tip) return;
+      const r = tip.getBoundingClientRect();
+      const delta = Math.min(r.bottom - window.innerHeight, r.top);
+      if (delta > 1) window.scrollBy({ top: delta, behavior: 'smooth' });
+    }, { threshold: PIN_VISIBLE_SHARE });
+    io.observe(plot);
+    return () => io.disconnect();
+  }, [pinnedKey]);
 
   if (slice.length === 0) {
     return <p className={styles.muted}>{L.emptyPeriod}</p>;
@@ -181,6 +238,8 @@ function SearchDynamicsChart({ points, weather, periodFrom, periodTo }) {
           )}
         </>
       )}
+      <StrataList title={L.strataLow} strata={changedStrata(p)}
+        limit={p.alert ? STRATA_SHOWN_RED : STRATA_SHOWN_GRAY} />
     </>
   );
 
@@ -207,74 +266,88 @@ function SearchDynamicsChart({ points, weather, periodFrom, periodTo }) {
         <InfoTooltip text={L.captionTooltip} />
       </div>
 
-      <svg className={styles.svg} viewBox={`0 0 ${W} ${H}`}>
-        {/* 1. Погода на каждые сутки: подложка клетки, значок и средняя температура посередине */}
-        {weatherDays.map((w) => {
-          const cellFrom = dayStart(w.t);
-          const cx = x(cellFrom + DAY_MS / 2);
-          const t = w.temp_mean;
-          const wide = dayW >= MIN_WEATHER_LABEL_W;
-          return (
-            <g key={`w${w.run_at}`}>
-              <rect x={x(cellFrom)} y={stripTop} width={dayW} height={plotH + WEATHER_H}
-                fill={tempFill(t)} />
-              {wide && <WeatherIcon sky={w.sky} precip={w.precip_kind} x={cx} y={stripTop + ICON_Y} />}
-              {has(t) && wide && (
-                <text x={cx} y={stripTop + TEMP_Y} textAnchor="middle" className={styles.temp}>
-                  {fmtTempShort(t)}
+      <div className={styles.plot} ref={plotRef}>
+        <svg className={styles.svg} viewBox={`0 0 ${W} ${H}`}>
+          {/* 1. Погода на каждые сутки: подложка клетки, значок и средняя температура посередине */}
+          {weatherDays.map((w) => {
+            const cellFrom = dayStart(w.t);
+            const cx = x(cellFrom + DAY_MS / 2);
+            const t = w.temp_mean;
+            const wide = dayW >= MIN_WEATHER_LABEL_W;
+            return (
+              <g key={`w${w.run_at}`}>
+                <rect x={x(cellFrom)} y={stripTop} width={dayW} height={plotH + WEATHER_H}
+                  fill={tempFill(t)} />
+                {wide && <WeatherIcon sky={w.sky} precip={w.precip_kind} x={cx} y={stripTop + ICON_Y} />}
+                {has(t) && wide && (
+                  <text x={cx} y={stripTop + TEMP_Y} textAnchor="middle" className={styles.temp}>
+                    {fmtTempShort(t)}
+                  </text>
+                )}
+                <rect x={x(cellFrom)} y={stripTop} width={dayW} height={WEATHER_H} fill="transparent"
+                  onMouseEnter={(e) => show(e, '--text-muted', weatherTooltip(w))} onMouseLeave={hide} />
+              </g>
+            );
+          })}
+
+          {/* 2. Сетка 0-100% */}
+          {[0, 25, 50, 75, 100].map((v) => (
+            <g key={`g${v}`}>
+              <line x1={PAD_L} y1={y(v)} x2={W - PAD_R} y2={y(v)} className={styles.grid} strokeWidth="1" />
+              <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" className={styles.axisLabel}>{v}%</text>
+            </g>
+          ))}
+
+          {/* 3. Сутки: граница в полночь, подпись даты и дня недели - в полдень */}
+          {dayStarts.map((d, k) => {
+            if (k % tickStep !== 0) return null;
+            const noon = d + DAY_MS / 2;
+            return (
+              <g key={`d${d}`}>
+                <line x1={x(d)} y1={PAD_T} x2={x(d)} y2={H - PAD_B} className={styles.grid} strokeWidth="0.5" />
+                <text x={x(noon)} y={H - PAD_B + 16} textAnchor="middle" className={styles.axisLabel}>
+                  {fmtDayMonth(d)}
+                  <tspan x={x(noon)} dy="14">{fmtWeekday(d)}</tspan>
                 </text>
-              )}
-              <rect x={x(cellFrom)} y={stripTop} width={dayW} height={WEATHER_H} fill="transparent"
-                onMouseEnter={(e) => show(e, '--text-muted', weatherTooltip(w))} onMouseLeave={hide} />
+              </g>
+            );
+          })}
+
+          {/* 4. Линия повторяемости и красные участки суток отклонения */}
+          <path d={linePath} fill="none" stroke="var(--text-muted)" strokeWidth={GRAY_LINE_WIDTH} />
+          {redSegments.map((s) => (
+            <path key={`r${s.key}`} d={s.d} fill="none" stroke="var(--danger)"
+              strokeWidth={RED_LINE_WIDTH} strokeLinecap="round" />
+          ))}
+
+          {/* 5. Точки: серые, отклонения - красные; подсказка по наведению */}
+          {slice.map((p) => (
+            <g key={`p${p.run_at}`}>
+              <circle cx={x(p.t)} cy={y(p.repeat_pct)} r={p.alert ? RED_R : GRAY_R}
+                fill={p.alert ? 'var(--danger)' : 'var(--text-muted)'}
+                stroke="var(--bg-card)" strokeWidth={p.alert ? 1.5 : 0} />
+              <circle cx={x(p.t)} cy={y(p.repeat_pct)} r={HIT_R} fill="transparent"
+                onMouseEnter={(e) => show(e, p.alert ? '--danger' : '--text-muted', pointTooltip(p))}
+                onMouseLeave={hide} />
             </g>
-          );
-        })}
+          ))}
+        </svg>
 
-        {/* 2. Сетка 0-100% */}
-        {[0, 25, 50, 75, 100].map((v) => (
-          <g key={`g${v}`}>
-            <line x1={PAD_L} y1={y(v)} x2={W - PAD_R} y2={y(v)} className={styles.grid} strokeWidth="1" />
-            <text x={PAD_L - 8} y={y(v) + 4} textAnchor="end" className={styles.axisLabel}>{v}%</text>
-          </g>
-        ))}
-
-        {/* 3. Сутки: граница в полночь, подпись даты и дня недели - в полдень */}
-        {dayStarts.map((d, k) => {
-          if (k % tickStep !== 0) return null;
-          const noon = d + DAY_MS / 2;
-          return (
-            <g key={`d${d}`}>
-              <line x1={x(d)} y1={PAD_T} x2={x(d)} y2={H - PAD_B} className={styles.grid} strokeWidth="0.5" />
-              <text x={x(noon)} y={H - PAD_B + 16} textAnchor="middle" className={styles.axisLabel}>
-                {fmtDayMonth(d)}
-                <tspan x={x(noon)} dy="14">{fmtWeekday(d)}</tspan>
-              </text>
-            </g>
-          );
-        })}
-
-        {/* 4. Линия повторяемости и красные участки суток отклонения */}
-        <path d={linePath} fill="none" stroke="var(--text-muted)" strokeWidth={GRAY_LINE_WIDTH} />
-        {redSegments.map((s) => (
-          <path key={`r${s.key}`} d={s.d} fill="none" stroke="var(--danger)"
-            strokeWidth={RED_LINE_WIDTH} strokeLinecap="round" />
-        ))}
-
-        {/* 5. Точки: серые, отклонения - красные; подсказка по наведению */}
-        {slice.map((p) => (
-          <g key={`p${p.run_at}`}>
-            <circle cx={x(p.t)} cy={y(p.repeat_pct)} r={p.alert ? RED_R : GRAY_R}
-              fill={p.alert ? 'var(--danger)' : 'var(--text-muted)'}
-              stroke="var(--bg-card)" strokeWidth={p.alert ? 1.5 : 0} />
-            <circle cx={x(p.t)} cy={y(p.repeat_pct)} r={HIT_R} fill="transparent"
-              onMouseEnter={(e) => show(e, p.alert ? '--danger' : '--text-muted', pointTooltip(p))}
-              onMouseLeave={hide} />
-          </g>
-        ))}
-      </svg>
+        {pinned && !tooltip && (
+          <div ref={pinRef}
+            className={`${tipStyles.tooltip} ${styles.pinned} ${x(pinned.t) / W < PIN_LEFT_FRAC ? styles.pinnedRight : styles.pinnedLeft}`}
+            style={{
+              left: `${(x(pinned.t) / W) * 100}%`,
+              top: `calc(${(y(pinned.repeat_pct) / H) * 100}% + ${PIN_GAP}px)`,
+              color: pinned.alert ? 'var(--danger)' : 'var(--text-muted)',
+            }}>
+            {pointTooltip(pinned)}
+          </div>
+        )}
+      </div>
 
       {tooltip && (
-        <ChartTooltip x={tooltip.x} y={tooltip.y} color={tooltip.color}>
+        <ChartTooltip x={tooltip.x} y={tooltip.y} color={tooltip.color} keepInWindow>
           {tooltip.content}
         </ChartTooltip>
       )}

@@ -1,10 +1,12 @@
-// ---------- Роутинг: Дашборд (/) и Настройки (/settings) ----------
+// ---------- Роутинг: Маркетплейсы (/), Мой ассортимент, Настройки, разделы администратора ----------
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import DashboardPage from './pages/dashboard_page/DashboardPage';
+import MarketplacesPage from './pages/marketplaces_page/MarketplacesPage';
+import AssortmentPage from './pages/assortment_page/AssortmentPage';
 import SettingsPage from './pages/settings_page/SettingsPage';
 import AdminPage from './pages/admin_page/AdminPage';
+import AdminAccessPage from './pages/admin_access_page/AdminAccessPage';
 import { restoreSession } from './store/slices/authSlice';
 import './App.css';
 
@@ -26,9 +28,11 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
+        <Route path="/" element={<MarketplacesPage />} />
+        <Route path="/assortment" element={<AssortmentPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin/access" element={<AdminAccessPage />} />
       </Routes>
     </BrowserRouter>
   );

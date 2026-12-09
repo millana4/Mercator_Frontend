@@ -12,10 +12,30 @@
   margin-bottom: 8px;
 }
 
+.plot {
+  position: relative;
+}
+
 .svg {
   width: 100%;
   height: auto;
   display: block;
+}
+
+/* плашка последней точки: стили как у всплывающей подсказки, но привязана к точке и
+   прокручивается вместе со страницей */
+.plot .pinned {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+}
+
+.pinnedLeft {
+  transform: translateX(calc(-100% + 10px));
+}
+
+.pinnedRight {
+  transform: translateX(-10px);
 }
 
 .axisLabel {
@@ -27,6 +47,10 @@
   fill: var(--text);
   font-size: 13px;
   font-weight: 600;
+}
+
+.strata {
+  margin-top: 6px;
 }
 
 .muted {

@@ -3,6 +3,11 @@ function pad2(n) {
   return n < 10 ? '0' + n : '' + n;
 }
 
+// «8 декабря» из даты YYYY-MM-DD (без сдвига по часовому поясу)
+export function fmtDayMonthLong(isoDate) {
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+
 export function fmtDate(isoString) {
   const d = new Date(isoString);
   return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
@@ -23,6 +28,19 @@ export function fmtArrow(direction, signedNumber, unit) {
   const arrow = direction === 'up' ? '▲' : direction === 'down' ? '▼' : '';
   return `${arrow ? arrow + ' ' : ''}${Math.abs(signedNumber).toFixed(1)}${unit}`;
 }
+
+// Доверительный интервал целыми числами: «38–49%». Границы берутся по модулю (направление
+// показывает стрелка и цвет карточки) и идут по возрастанию. Нет интервала - null.
+export function fmtCi(range, unit) {
+  if (!Array.isArray(range) || range.length !== 2) return null;
+  if (range.some((v) => v === null || v === undefined)) return null;
+  const [low, high] = range.map((v) => Math.round(Math.abs(v))).sort((a, b) => a - b);
+  return low === high ? `${low}${unit}` : `${low}–${high}${unit}`;
+}
+
+// «12 340 ₽»; нет цены - прочерк
+export const fmtRub = (value) => (value === null || value === undefined
+  ? '—' : `${Math.round(value).toLocaleString('ru-RU')} ₽`);
 
 // ---------- Человекочитаемое имя подкатегории: без "слой N", код пола — по-русски ----------
 const GENDER_LABELS = {

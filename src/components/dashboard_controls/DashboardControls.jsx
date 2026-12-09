@@ -1,4 +1,4 @@
-// ---------- Настройки дашборда: категория/маркетплейс/гео (подписки; у администратора - каталог) + период ----------
+// ---------- Настройки страницы: категория/маркетплейс/гео (подписки; у администратора - каталог) + период ----------
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { CATEGORY_LABELS, MARKETPLACE_LABELS, PERIOD_LABELS } from '../../constants/labels';

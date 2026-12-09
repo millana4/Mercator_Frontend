@@ -1,10 +1,11 @@
-// ---------- Страница настроек: данные пользователя, подписки на категории, товарные ниши ----------
+// ---------- Страница настроек: данные пользователя, подписки на категории, группы по запросам, ниши по референсу ----------
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Header from '../../components/header/Header';
 import ProtectedRoute from '../../components/protected_route/ProtectedRoute';
 import SettingsRow from '../../components/settings_row/SettingsRow';
 import NichesBlock from '../../components/niches_block/NichesBlock';
+import QueryGroupsBlock from '../../components/query_groups_block/QueryGroupsBlock';
 import {
   fetchCatalog, fetchSubscriptions, saveSubscriptions,
   addRow, removeRow, updateRow, setSaveError,
@@ -19,6 +20,7 @@ function SettingsPage() {
   );
   const username = useSelector((s) => s.auth.username);
   const isAdmin = useSelector((s) => s.auth.isAdmin);
+  const myAssortment = useSelector((s) => s.auth.myAssortment);
 
   useEffect(() => {
     dispatch(fetchCatalog());
@@ -80,7 +82,9 @@ function SettingsPage() {
             </button>
           </div>
 
-          <NichesBlock />
+          {/* группы и ниши - функции страницы «Мой ассортимент» (тариф corporate) */}
+          {myAssortment && <QueryGroupsBlock />}
+          {myAssortment && <NichesBlock />}
         </div>
         )}
       </ProtectedRoute>

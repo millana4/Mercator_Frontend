@@ -54,7 +54,7 @@
 .sectionTitle {
   font-size: 16px;
   font-weight: 600;
-  margin: 18px 0 8px 0;
+  margin: 24px 0 8px 0;   /* отступ перед заголовком - как под строкой «Товарная ниша» */
   color: var(--text);
 }
 
@@ -73,6 +73,21 @@
 
 .more {
   color: var(--text-muted);
+}
+
+/* «и ещё N» / «свернуть» - кнопка в виде ссылки, раскрывает все значения признака */
+.moreBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text-muted);
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.moreBtn:hover {
+  color: var(--accent);
 }
 
 .muted {

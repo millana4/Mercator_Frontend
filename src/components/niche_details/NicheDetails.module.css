@@ -1,7 +1,9 @@
+/* отступ перед каждым подзаголовком - 36px, в том числе перед первым («Описание») */
 .root {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 36px;
+  margin-top: 36px;
   font-size: 16px;
 }
 

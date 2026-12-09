@@ -100,3 +100,33 @@
 .headerWrap {
   position: relative;
 }
+
+/* меню страниц между логотипом и правой частью */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 16px;
+}
+
+.navBtn {
+  background: none;
+  color: var(--text);
+  border: 1px solid transparent;
+  padding: 9px 14px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.navBtn:hover {
+  border-color: var(--accent);
+}
+
+.navActive {
+  background: var(--bg-card-alt);
+  border-color: var(--border);
+  color: var(--accent);
+}

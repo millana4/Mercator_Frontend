@@ -4,11 +4,36 @@
 
 .caption {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   font-size: 11px;
   color: var(--text-muted);
   margin-bottom: 2px;
+}
+
+.legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-left: 10px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendLine {
+  display: inline-block;
+  width: 22px;
+  border-top: 3px solid var(--text-muted);
+}
+
+/* прежний сет на графике бледнее - в легенде тот же штрих */
+.legendPrevious {
+  opacity: 0.45;
 }
 
 .svg {

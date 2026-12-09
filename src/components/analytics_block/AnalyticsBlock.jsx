@@ -1,7 +1,8 @@
 // ---------- Один блок аналитики: шапка + Тренд/Событие + график + участники ----------
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { getLevels, getSnapshot } from '../../services/api';
+import { getLevels, getPreviousSnapshots, getSnapshot } from '../../services/api';
+import { CHANGES_TITLE, SET_LEGEND_LABELS as SL, seasonSetLabel } from '../../constants/labels';
 import { getCardPeriodRange, getCurrentEvent, getParticipantsTitle, getPeriodRange } from '../../utils/analytics';
 import { fmtLevelKey } from '../../utils/format';
 import { collapseSmoothly } from '../../utils/collapse';
@@ -53,6 +54,10 @@ function AnalyticsBlock({
   const [snapshots, setSnapshots] = useState({ key: null, EWMA: null, MACD: null });
   const [panelState, setPanelState] = useState({ key: null, panel: null });
 
+  // Прежние (выведенные) сеты: только для категории и подкатегории, ниши сетов не имеют
+  const withPrevious = level === 'category' || level === 'subcategory';
+  const [previousSnaps, setPreviousSnaps] = useState({ key: null, EWMA: null, MACD: null });
+
   const snapshotsFresh = snapshots.key === snapshotKey;
   const ewmaSnapshot = snapshotsFresh ? snapshots.EWMA : null;
   const macdSnapshot = snapshotsFresh ? snapshots.MACD : null;
@@ -66,6 +71,24 @@ function AnalyticsBlock({
       .catch(() => { if (!cancelled) setOptionsState({ key: optionsKey, options: [] }); });
     return () => { cancelled = true; };
   }, [isFixed, level, category, marketplace, geo, optionsKey, loadOptions]);
+
+  useEffect(() => {
+    if (!withPrevious || !category || !marketplace || !geo || !levelKey || isPending) return;
+    let cancelled = false;
+    const params = { category, marketplace, geo, level, level_key: levelKey };
+    ['EWMA', 'MACD'].forEach((algorithm) => {
+      getPreviousSnapshots({ ...params, algorithm })
+        .catch(() => null)
+        .then((answer) => {
+          if (cancelled) return;
+          setPreviousSnaps((cur) => ({
+            ...(cur.key === snapshotKey ? cur : { key: snapshotKey, EWMA: null, MACD: null }),
+            [algorithm]: answer,
+          }));
+        });
+    });
+    return () => { cancelled = true; };
+  }, [withPrevious, category, marketplace, geo, level, levelKey, snapshotKey, isPending]);
 
   useEffect(() => {
     if (!category || !marketplace || !geo || !levelKey || isPending) return;
@@ -84,6 +107,23 @@ function AnalyticsBlock({
     });
     return () => { cancelled = true; };
   }, [category, marketplace, geo, level, levelKey, snapshotKey, isPending]);
+
+  // Прежний сет рисуется на графике рядом с текущим: своя кривая и свои сигналы
+  const previousFresh = previousSnaps.key === snapshotKey;
+  const previousEwma = previousFresh ? previousSnaps.EWMA : null;
+  const previousMacd = previousFresh ? previousSnaps.MACD : null;
+  const previousSets = useMemo(() => (previousEwma?.previous ?? [])
+    .filter((p) => p.snapshot.meta.sufficient)
+    .map((p) => {
+      const macd = (previousMacd?.previous ?? []).find((m) => m.set.set_id === p.set.set_id);
+      return {
+        label: seasonSetLabel(p.set, SL.previousFallback),
+        curve: p.snapshot.curve,
+        trendEvents: p.snapshot.events,
+        eventEvents: macd && macd.snapshot.meta.sufficient ? macd.snapshot.events : [],
+      };
+    }), [previousEwma, previousMacd]);
+  const currentSetLabel = seasonSetLabel(previousEwma?.current, SL.currentFallback);
 
   const trendEvent = ewmaSnapshot && ewmaSnapshot.meta.sufficient ? getCurrentEvent(ewmaSnapshot.events) : null;
   const eventEvent = macdSnapshot && macdSnapshot.meta.sufficient ? getCurrentEvent(macdSnapshot.events) : null;
@@ -165,6 +205,8 @@ function AnalyticsBlock({
       {isPending ? (
         <p className={styles.muted}>{pendingText}</p>
       ) : (
+      <>
+      <h3 className={styles.sectionTitle}>{CHANGES_TITLE}</h3>
       <div className={styles.body}>
         <div className={styles.data}>
           <TrendCard
@@ -184,6 +226,8 @@ function AnalyticsBlock({
               curve={ewmaSnapshot.curve}
               trendEvents={ewmaSnapshot.events}
               eventEvents={macdSnapshot && macdSnapshot.meta.sufficient ? macdSnapshot.events : []}
+              previousSets={previousSets}
+              currentLabel={currentSetLabel}
               periodFrom={periodRange.from}
               periodTo={periodRange.to}
               onSelectEvent={handleSelectChartEvent}
@@ -193,6 +237,7 @@ function AnalyticsBlock({
           )}
         </div>
       </div>
+      </>
       )}
 
       {panel && cardPeriodRange && (

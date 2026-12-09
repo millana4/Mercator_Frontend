@@ -1,45 +1,51 @@
-// ---------- Блок «Признаки товаров-маячков»: рекомендации по закупкам по выбранной подкатегории ----------
-// Показывается, только если для связки есть страты с готовым анализом. Страты одной
-// подкатегории - один пункт списка (название точно как в блоке «Подкатегория»), кластеры
-// всех её страт идут подряд. Для каждого кластера: описание типичного изделия, типичные
-// признаки, признаки с частотами (текст обрезается до 7 строк с кнопкой «Подробнее»),
-// список карточек с кнопкой «Динамика цен».
+// ---------- Блок «Потребительские характеристики товаров-маячков»: по выбранной товарной нише ----------
+// Показывается, только если для связки есть страты с готовым анализом. Товарная ниша - один
+// кластер страты; список ниш плоский, без уровня подкатегорий. Для выбранной ниши: описание
+// типичного изделия, типичные признаки, признаки с частотами, список карточек с кнопкой
+// «Динамика цен»; под ним - график динамики признаков (строится по подкатегории ниши).
+// Всё раскрыто сразу, без кнопки «Подробнее».
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getProdSpecsStrata, getProdSpecsStratum } from '../../services/api';
 import { getCardPeriodRange, getPeriodRange } from '../../utils/analytics';
 import {
-  PROD_SPECS_LABELS as L, prodSpecsFeatureLabel, prodSpecsFeaturesIntro, prodSpecsMore,
+  PROD_SPECS_LABELS as L, PROD_SPECS_VALUES_LESS, prodSpecsFeatureLabel, prodSpecsFeaturesIntro,
+  prodSpecsMore,
 } from '../../constants/labels';
 import Dropdown from '../dropdown/Dropdown';
-import CollapsibleText from '../collapsible_text/CollapsibleText';
 import ProdSpecsCards from '../prod_specs_cards/ProdSpecsCards';
+import FeaturesDynamics from '../features_dynamics/FeaturesDynamics';
 import styles from './ProdSpecsBlock.module.css';
 
 const VALUES_SHOWN = 8;   // значений признака в списке частот; остальное - «и ещё N»
 const NO_STRATA = [];
 
-function featureLine(feature) {
-  const shown = feature.values.slice(0, VALUES_SHOWN)
+// expanded - показать все значения признака, а не первые VALUES_SHOWN
+function featureLine(feature, expanded) {
+  const shown = (expanded ? feature.values : feature.values.slice(0, VALUES_SHOWN))
     .map((v) => `${v.value} (${v.count})`).join(', ');
   const rest = feature.values.length - VALUES_SHOWN;
-  return { label: prodSpecsFeatureLabel(feature.field), shown, more: rest > 0 ? prodSpecsMore(rest) : null };
+  return {
+    label: prodSpecsFeatureLabel(feature.field),
+    shown,
+    more: rest > 0 ? prodSpecsMore(rest) : null,
+  };
 }
 
-// Страты по подкатегориям, порядок как в ответе API: [{ key: название подкатегории, ids: [...] }]
-function groupBySubcategory(strata) {
-  const groups = [];
-  const byKey = new Map();
-  strata.forEach((s) => {
-    const key = s.subcategory || s.label;
-    if (!byKey.has(key)) {
-      const group = { key, ids: [] };
-      byKey.set(key, group);
-      groups.push(group);
-    }
-    byKey.get(key).ids.push(s.stratum_id);
+// Плоский список товарных ниш (кластеров) в порядке ответа API:
+// [{ key: «страта:номер кластера», stratumId, index, title, subcategory }].
+// Ответ без названий кластеров (старый сервер) даёт одну нишу на страту с её подписью.
+function listNiches(strata) {
+  return strata.flatMap((s) => {
+    const titles = s.cluster_titles && s.cluster_titles.length > 0 ? s.cluster_titles : [s.label];
+    return titles.map((title, index) => ({
+      key: `${s.stratum_id}:${index}`,
+      stratumId: s.stratum_id,
+      index,
+      title: title || s.label,
+      subcategory: s.subcategory || s.label,
+    }));
   });
-  return groups;
 }
 
 function ProdSpecsBlock() {
@@ -51,6 +57,12 @@ function ProdSpecsBlock() {
   const [list, setList] = useState({ key: null, strata: NO_STRATA });
   const [selectedKey, setSelectedKey] = useState(null);
   const [detailState, setDetailState] = useState({ key: null, data: null });
+  const [openFeatures, setOpenFeatures] = useState(() => new Set());   // «кластер:признак» с раскрытым списком
+  const toggleFeature = (key) => setOpenFeatures((cur) => {
+    const next = new Set(cur);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
 
   useEffect(() => {
     if (!category || !marketplace || !geo) return;
@@ -64,20 +76,22 @@ function ProdSpecsBlock() {
   }, [category, marketplace, geo, requestKey]);
 
   const strata = list.key === requestKey ? list.strata : NO_STRATA;
-  const groups = useMemo(() => groupBySubcategory(strata), [strata]);
-  const chosen = groups.find((g) => g.key === selectedKey) || groups[0] || null;
-  const idsKey = chosen ? chosen.ids.join(',') : '';
+  const niches = useMemo(() => listNiches(strata), [strata]);
+  const chosen = niches.find((n) => n.key === selectedKey) || niches[0] || null;
+  const stratumId = chosen ? chosen.stratumId : '';
 
+  // Анализ страты грузится один раз и обслуживает все её ниши: смена ниши той же страты
+  // не вызывает нового запроса.
   useEffect(() => {
-    if (!idsKey) return;
+    if (!stratumId) return;
     let cancelled = false;
-    Promise.all(idsKey.split(',').map((id) => getProdSpecsStratum(id)))
-      .then((data) => { if (!cancelled) setDetailState({ key: idsKey, data }); })
-      .catch(() => { if (!cancelled) setDetailState({ key: idsKey, data: null }); });
+    getProdSpecsStratum(stratumId)
+      .then((data) => { if (!cancelled) setDetailState({ key: stratumId, data }); })
+      .catch(() => { if (!cancelled) setDetailState({ key: stratumId, data: null }); });
     return () => { cancelled = true; };
-  }, [idsKey]);
+  }, [stratumId]);
 
-  const detailLoaded = detailState.key === idsKey;
+  const detailLoaded = detailState.key === stratumId;
   const details = detailLoaded ? detailState.data : null;
 
   // Период графиков цены - общий с дашбордом, до текущего момента (как у аналогов ниши).
@@ -87,12 +101,13 @@ function ProdSpecsBlock() {
     [period, customFrom, customTo]);
 
   // Нет страт с анализом - блок не показывается
-  if (groups.length === 0) return null;
+  if (niches.length === 0) return null;
 
-  const clusters = details
-    ? details.flatMap((d) => d.clusters.map((cluster, index) => ({ ...cluster, id: `${d.stratum_id}:${index}` })))
-    : [];
-  const otherCards = details ? details.flatMap((d) => d.other_cards) : [];
+  // Выбранная ниша - один кластер страты; id нужен для ключей раскрытия и карточек
+  const cluster = details && details.clusters[chosen.index]
+    ? { ...details.clusters[chosen.index], id: chosen.key }
+    : null;
+  const clusters = cluster ? [cluster] : [];
 
   return (
     <div className={styles.block} data-collapse-root>
@@ -100,10 +115,10 @@ function ProdSpecsBlock() {
         <span className={styles.headerLabel}>{L.header}</span>
       </div>
       <div className={styles.subheader}>
-        <span className={styles.subLabel}>{L.subcategory}</span>
+        <span className={styles.subLabel}>{L.niche}</span>
         <Dropdown
           value={chosen.key}
-          options={groups.map((g) => ({ value: g.key, label: g.key }))}
+          options={niches.map((n) => ({ value: n.key, label: n.title }))}
           onChange={setSelectedKey}
         />
       </div>
@@ -117,56 +132,57 @@ function ProdSpecsBlock() {
             <section key={cluster.id} className={styles.cluster}>
               <h3 className={styles.clusterTitle}>{cluster.title}</h3>
 
-              <CollapsibleText extra={(
+              {cluster.summary && (
                 <>
-                  <h4 className={styles.sectionTitle}>{L.cardsTitle}</h4>
-                  <ProdSpecsCards key={cluster.id} cards={cluster.cards}
-                    periodFrom={cardPeriod?.from} periodTo={cardPeriod?.to} />
+                  <h4 className={styles.sectionTitle}>{L.summaryTitle}</h4>
+                  <p className={styles.text}>{cluster.summary}</p>
                 </>
-              )}>
-                {cluster.summary && (
-                  <>
-                    <h4 className={styles.sectionTitle}>{L.summaryTitle}</h4>
-                    <p className={styles.text}>{cluster.summary}</p>
-                  </>
-                )}
+              )}
 
-                {cluster.typical.length > 0 && (
-                  <>
-                    <h4 className={styles.sectionTitle}>{L.typicalTitle}</h4>
-                    <ul className={styles.bullets}>
-                      {cluster.typical.map((line) => <li key={line}>{line}</li>)}
-                    </ul>
-                  </>
-                )}
+              {cluster.typical.length > 0 && (
+                <>
+                  <h4 className={styles.sectionTitle}>{L.typicalTitle}</h4>
+                  <ul className={styles.bullets}>
+                    {cluster.typical.map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                </>
+              )}
 
-                {cluster.features.length > 0 && (
-                  <>
-                    <h4 className={styles.sectionTitle}>{prodSpecsFeaturesIntro(cluster.n_cards)}</h4>
-                    <ul className={styles.bullets}>
-                      {cluster.features.map((feature) => {
-                        const line = featureLine(feature);
-                        return (
-                          <li key={feature.field}>
-                            {line.label}: {line.shown}
-                            {line.more && <span className={styles.more}>, {line.more}</span>}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-              </CollapsibleText>
+              {cluster.features.length > 0 && (
+                <>
+                  <h4 className={styles.sectionTitle}>{prodSpecsFeaturesIntro(cluster.n_cards)}</h4>
+                  <ul className={styles.bullets}>
+                    {cluster.features.map((feature) => {
+                      const featureKey = `${cluster.id}:${feature.field}`;
+                      const expanded = openFeatures.has(featureKey);
+                      const line = featureLine(feature, expanded);
+                      return (
+                        <li key={feature.field}>
+                          {line.label}: {line.shown}
+                          {line.more && (
+                            <>
+                              {', '}
+                              <button type="button" className={styles.moreBtn}
+                                onClick={() => toggleFeature(featureKey)}>
+                                {expanded ? PROD_SPECS_VALUES_LESS : line.more}
+                              </button>
+                            </>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+
+              <h4 className={styles.sectionTitle}>{L.cardsTitle}</h4>
+              <ProdSpecsCards key={cluster.id} cards={cluster.cards}
+                periodFrom={cardPeriod?.from} periodTo={cardPeriod?.to} />
+
+              <FeaturesDynamics category={category} marketplace={marketplace} geo={geo}
+                subcategory={chosen.subcategory} />
             </section>
           ))}
-
-          {otherCards.length > 0 && (
-            <section className={styles.cluster}>
-              <h4 className={styles.sectionTitle}>{L.otherTitle}</h4>
-              <ProdSpecsCards key={`${idsKey}:other`} cards={otherCards}
-                periodFrom={cardPeriod?.from} periodTo={cardPeriod?.to} />
-            </section>
-          )}
         </div>
       )}
     </div>

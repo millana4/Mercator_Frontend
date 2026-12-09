@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import NicheForm from '../niche_form/NicheForm';
 import {
-  CATEGORY_LABELS, MARKETPLACE_LABELS, NICHE_CREATED_TEXT, NICHE_PENDING_NOTE,
+  CATEGORY_LABELS, MARKETPLACE_LABELS, NICHES_BY_REFERENCE_TITLE, NICHE_CREATED_TEXT, NICHE_PENDING_NOTE,
   NICHE_STATUS_LABELS, nicheLimitText,
 } from '../../constants/labels';
 import {
@@ -50,7 +50,7 @@ function NichesBlock() {
 
   return (
     <div className={styles.block}>
-      <h2 className={styles.sectionTitle}>Товарные ниши</h2>
+      <h2 className={styles.sectionTitle}>{NICHES_BY_REFERENCE_TITLE}</h2>
 
       {items.length === 0 && <p className={styles.muted}>Ниш пока нет.</p>}
       <div className={styles.list}>
