@@ -3,8 +3,10 @@
 // они бледнее и лежат под текущим; ось времени общая.
 import { useState } from 'react';
 import { assignEventToPoints, buildRuns } from '../../utils/analytics';
-import { fmtShortDate, fmtDate, fmtArrow, fmtPct } from '../../utils/format';
-import { TREND_LABEL, EVENT_LABEL, CHART_TRAJECTORY_TOOLTIP } from '../../constants/labels';
+import { fmtShortDate, fmtDate, fmtArrow, fmtCi, fmtPct } from '../../utils/format';
+import {
+  TREND_LABEL, EVENT_LABEL, EVENT_TOOLTIP_LABELS as T, CHART_TRAJECTORY_TOOLTIP,
+} from '../../constants/labels';
 import ChartTooltip from '../chart_tooltip/ChartTooltip';
 import InfoTooltip from '../info_tooltip/InfoTooltip';
 import styles from './MarketChart.module.css';
@@ -60,6 +62,28 @@ function prepareSet(curve, trendEvents, eventEvents, periodFrom, periodTo) {
   return { slice, points, runs: buildRuns(points), eventEvents };
 }
 
+// Плашка показывает только доверительный интервал: «15...19%», у изменения цены и скорости
+// перед ним треугольник направления. Интервала нет - остаётся само значение.
+const ARROW = { up: '▲', down: '▼' };
+const ciOrValue = (ci, value, direction) => {
+  if (!ci) return value;
+  const arrow = ARROW[direction];
+  return arrow ? `${arrow} ${ci}` : ci;
+};
+
+// Три строки плашки события и тренда: доля участников, изменение цены, скорость
+const statLines = (ev) => (
+  <>
+    <div>{T.participation}: {fmtCi(ev.participation_ci, '%') ?? fmtPct(ev.participation_pct)}</div>
+    <div>
+      {T.change}: {ciOrValue(fmtCi(ev.magnitude_ci_pct, '%'), fmtArrow(ev.direction, ev.magnitude_pct, '%'), ev.direction)}
+    </div>
+    <div>
+      {T.speed}: {ciOrValue(fmtCi(ev.speed_ci_pct_per_day, '%/сутки'), fmtArrow(ev.direction, ev.speed_pct_per_day, '%/сутки'), ev.direction)}
+    </div>
+  </>
+);
+
 function MarketChart({
   curve, trendEvents, eventEvents, periodFrom, periodTo, onSelectEvent,
   previousSets = [], currentLabel = '',
@@ -107,9 +131,7 @@ function MarketChart({
     <>
       <div><b>Событие: {EVENT_LABEL[ev.direction]}</b></div>
       <div>{fmtDate(ev.start_at)}{ev.start_at !== ev.end_at ? ` — ${fmtDate(ev.end_at)}` : ''}</div>
-      <div>Доля участвующих: {fmtPct(ev.participation_pct)}</div>
-      <div>Величина изменения: {fmtArrow(ev.direction, ev.magnitude_pct, '%')}</div>
-      <div>Скорость изменения: {fmtArrow(ev.direction, ev.speed_pct_per_day, '%/сутки')}</div>
+      {statLines(ev)}
     </>
   );
 
@@ -169,9 +191,7 @@ function MarketChart({
                     <>
                       <div><b>Тренд: {TREND_LABEL[run.event.direction]}</b></div>
                       <div>{fmtDate(run.event.start_at)} — {run.event.is_open && !isPrevious ? 'по настоящее время' : fmtDate(run.event.end_at)}</div>
-                      <div>Доля участвующих: {fmtPct(run.event.participation_pct)}</div>
-                      <div>Величина изменения: {fmtArrow(run.event.direction, run.event.magnitude_pct, '%')}</div>
-                      <div>Скорость изменения: {fmtArrow(run.event.direction, run.event.speed_pct_per_day, '%/сутки')}</div>
+                      {statLines(run.event)}
                     </>
                   ))}
                   onMouseLeave={hideTooltip}

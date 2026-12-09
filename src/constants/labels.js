@@ -149,6 +149,13 @@ export const SEARCH_DYNAMICS_LABELS = {
 // «и ещё 3» в списке запросов подсказки точки выдачи
 export const searchStrataMore = (n) => `и ещё ${n}`;
 
+// Строки плашки события и тренда на графике рынка (показан доверительный интервал)
+export const EVENT_TOOLTIP_LABELS = {
+  participation: 'Доля участвующих',
+  change: 'Изменение цены',
+  speed: 'Скорость изменения',
+};
+
 // Доверительный интервал тренда/события
 export const CI_LABELS = {
   tooltip: '95% доверительный интервал',

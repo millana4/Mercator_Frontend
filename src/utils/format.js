@@ -29,13 +29,13 @@ export function fmtArrow(direction, signedNumber, unit) {
   return `${arrow ? arrow + ' ' : ''}${Math.abs(signedNumber).toFixed(1)}${unit}`;
 }
 
-// Доверительный интервал целыми числами: «38–49%». Границы берутся по модулю (направление
+// Доверительный интервал целыми числами: «38...49%». Границы берутся по модулю (направление
 // показывает стрелка и цвет карточки) и идут по возрастанию. Нет интервала - null.
 export function fmtCi(range, unit) {
   if (!Array.isArray(range) || range.length !== 2) return null;
   if (range.some((v) => v === null || v === undefined)) return null;
   const [low, high] = range.map((v) => Math.round(Math.abs(v))).sort((a, b) => a - b);
-  return low === high ? `${low}${unit}` : `${low}–${high}${unit}`;
+  return low === high ? `${low}${unit}` : `${low}...${high}${unit}`;
 }
 
 // «12 340 ₽»; нет цены - прочерк
