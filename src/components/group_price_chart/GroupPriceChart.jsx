@@ -1,6 +1,6 @@
 // ---------- График группы: три линии цен по пересчётам ----------
 // Линии группы: «Низкая» (25-й процентиль), «Средняя» (медиана), «Средне-высокая» (75-й
-// процентиль) - по точке на каждый пересчёт.
+// процентиль) - по точке на каждый пересчёт. Подсказка точки - одна строка: «Низкая цена: 1 934 ₽».
 import { useState } from 'react';
 import { QUERY_GROUPS_LABELS as L } from '../../constants/labels';
 import { fmtRub } from '../../utils/format';
@@ -19,19 +19,15 @@ const POINT_R = 3.5;
 const HIT_R = 9;
 
 const LINES = [
-  { key: 'price_p25', label: L.low, color: '#2fb36d' },
-  { key: 'price_median', label: L.mid, color: 'var(--accent)' },
-  { key: 'price_p75', label: L.high, color: '#f08c00' },
+  { key: 'price_p25', label: L.low, tipLabel: L.lowPrice, color: '#2fb36d' },
+  { key: 'price_median', label: L.mid, tipLabel: L.midPrice, color: 'var(--accent)' },
+  { key: 'price_p75', label: L.high, tipLabel: L.highPrice, color: '#f08c00' },
 ];
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const fmtDay = (ms) => {
   const d = new Date(ms);
   return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}`;
-};
-const fmtDayTime = (ms) => {
-  const d = new Date(ms);
-  return `${fmtDay(ms)}.${String(d.getFullYear()).slice(-2)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
 
 // «Круглый» верх шкалы цен: 1, 2, 2.5, 5 или 10 x 10^n
@@ -70,15 +66,7 @@ function GroupPriceChart({ history, periodFrom, periodTo }) {
   const show = (e, color, content) => setTooltip({ x: e.clientX, y: e.clientY, color, content });
   const hide = () => setTooltip(null);
 
-  const groupTooltip = (h) => (
-    <>
-      <div><b>{fmtDayTime(h.ms)}</b></div>
-      {LINES.map((l) => (
-        <div key={l.key}>{l.label}: {fmtRub(h[l.key])}</div>
-      ))}
-      <div>Карточек с ценой: {h.priced_cards}</div>
-    </>
-  );
+  const groupTooltip = (l, h) => <div>{l.tipLabel}: {fmtRub(h[l.key])}</div>;
 
   return (
     <div
@@ -128,7 +116,7 @@ function GroupPriceChart({ history, periodFrom, periodTo }) {
                     <circle cx={x(h.ms)} cy={y(h[l.key])} r={POINT_R} fill={l.color}
                       stroke="var(--bg-card)" strokeWidth="1" />
                     <circle cx={x(h.ms)} cy={y(h[l.key])} r={HIT_R} fill="transparent"
-                      onMouseEnter={(e) => show(e, l.color, groupTooltip(h))} onMouseLeave={hide} />
+                      onMouseEnter={(e) => show(e, l.color, groupTooltip(l, h))} onMouseLeave={hide} />
                   </g>
                 ))}
               </g>
