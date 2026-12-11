@@ -21,6 +21,7 @@ const clearAuth = (state) => {
   state.isAdmin = false;
   state.tariff = null;
   state.myAssortment = false;
+  state.categoryDynamics = false;
   localStorage.removeItem('token');
 };
 
@@ -33,6 +34,7 @@ const authSlice = createSlice({
     isAdmin: localStorage.getItem('token') ? null : false,
     tariff: null,            // free | saas | corporate; приходит из /auth/me
     myAssortment: false,     // доступна ли страница «Мой ассортимент» на тарифе
+    categoryDynamics: false, // виден ли блок «Категория» (динамика по категории) на тарифе
   },
   reducers: {
     setCredentials: (state, action) => {
@@ -41,6 +43,7 @@ const authSlice = createSlice({
       state.isAdmin = Boolean(action.payload.isAdmin);
       state.tariff = action.payload.tariff ?? null;
       state.myAssortment = Boolean(action.payload.myAssortment);
+      state.categoryDynamics = Boolean(action.payload.categoryDynamics);
       localStorage.setItem('token', action.payload.token);
     },
     logOut: clearAuth,
@@ -52,6 +55,7 @@ const authSlice = createSlice({
         state.isAdmin = Boolean(action.payload.is_admin);
         state.tariff = action.payload.tariff ?? null;
         state.myAssortment = Boolean(action.payload.my_assortment);
+        state.categoryDynamics = Boolean(action.payload.category_dynamics);
       })
       .addCase(restoreSession.rejected, (state, action) => {
         // 401 - токен истёк или недействителен: выходим. Сервер недоступен - токен не трогаем.

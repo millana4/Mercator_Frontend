@@ -3,7 +3,7 @@
 // они бледнее и лежат под текущим; ось времени общая.
 import { useState } from 'react';
 import { assignEventToPoints, buildRuns } from '../../utils/analytics';
-import { fmtShortDate, fmtDate, fmtArrow, fmtCi, fmtPct } from '../../utils/format';
+import { fmtShortDate, fmtDate, fmtArrow, fmtCi, fmtDirected, fmtPct } from '../../utils/format';
 import {
   TREND_LABEL, EVENT_LABEL, EVENT_TOOLTIP_LABELS as T, CHART_TRAJECTORY_TOOLTIP,
 } from '../../constants/labels';
@@ -64,12 +64,7 @@ function prepareSet(curve, trendEvents, eventEvents, periodFrom, periodTo) {
 
 // Плашка показывает только доверительный интервал: «15...19%», у изменения цены и скорости
 // перед ним треугольник направления. Интервала нет - остаётся само значение.
-const ARROW = { up: '▲', down: '▼' };
-const ciOrValue = (ci, value, direction) => {
-  if (!ci) return value;
-  const arrow = ARROW[direction];
-  return arrow ? `${arrow} ${ci}` : ci;
-};
+const ciOrValue = (ci, value, direction) => (ci ? fmtDirected(direction, ci) : value);
 
 // Три строки плашки события и тренда: доля участников, изменение цены, скорость
 const statLines = (ev) => (

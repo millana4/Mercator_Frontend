@@ -29,6 +29,12 @@ export function fmtArrow(direction, signedNumber, unit) {
   return `${arrow ? arrow + ' ' : ''}${Math.abs(signedNumber).toFixed(1)}${unit}`;
 }
 
+// Стрелка направления перед текстом: «▼ 7...9%»; направления нет - текст как есть
+export function fmtDirected(direction, text) {
+  const arrow = direction === 'up' ? '▲' : direction === 'down' ? '▼' : '';
+  return arrow ? `${arrow} ${text}` : text;
+}
+
 // Доверительный интервал целыми числами: «38...49%». Границы берутся по модулю (направление
 // показывает стрелка и цвет карточки) и идут по возрастанию. Нет интервала - null.
 export function fmtCi(range, unit) {

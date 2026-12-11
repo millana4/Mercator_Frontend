@@ -21,6 +21,7 @@ function TempLoginForm({ onSuccess }) {
       dispatch(setCredentials({
         token: access_token, username: me.username, isAdmin: me.is_admin,
         tariff: me.tariff, myAssortment: me.my_assortment,
+        categoryDynamics: me.category_dynamics,
       }));
       onSuccess();
     } catch {

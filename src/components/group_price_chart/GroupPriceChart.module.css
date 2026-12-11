@@ -28,12 +28,6 @@
   border-radius: 2px;
 }
 
-.legendCard {
-  background: var(--text-muted);
-  opacity: 0.5;
-  height: 2px;
-}
-
 .grid {
   stroke: var(--border);
   stroke-width: 1;
@@ -42,28 +36,6 @@
 .axisLabel {
   fill: var(--text-muted);
   font-size: 11px;
-}
-
-.cardLine {
-  fill: none;
-  stroke: var(--text-muted);
-  stroke-opacity: 0.35;
-  stroke-width: 1;
-}
-
-.cardLineActive {
-  fill: none;
-  stroke: var(--text);
-  stroke-opacity: 1;
-  stroke-width: 2;
-}
-
-/* невидимая широкая линия: легче навести курсор на тонкую линию карточки */
-.cardHit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 10;
-  cursor: pointer;
 }
 
 .muted {

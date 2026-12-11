@@ -26,18 +26,6 @@
   font-weight: 600;
 }
 
-/* доверительный интервал в скобках: тоньше и бледнее основного значения */
-.ci {
-  font-weight: 400;
-  opacity: 0.8;
-}
-
-.ciNote {
-  color: var(--text-muted);
-  font-size: 13px;
-  padding: 2px 0 0;
-}
-
 .muted {
   color: var(--text-muted);
   font-size: 16px;

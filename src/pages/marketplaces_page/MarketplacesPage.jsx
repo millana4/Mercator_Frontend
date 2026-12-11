@@ -1,5 +1,6 @@
 // ---------- Страница «Маркетплейсы»: категория, подкатегория, признаки товаров-маячков, анализ выдачи ----------
 // Доступна всем тарифам; какие подкатегории видны, решает сервер (бесплатный тариф - две выбранные).
+// Блок «Категория» (динамика по категории) - только тарифам с этой функцией (saas, corporate).
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Header from '../../components/header/Header';
@@ -17,6 +18,7 @@ function MarketplacesPage() {
   const dispatch = useDispatch();
   const isLoggedIn = useSelector(selectIsLoggedIn);
   const isAdmin = useSelector((s) => s.auth.isAdmin);
+  const categoryDynamics = useSelector((s) => s.auth.categoryDynamics);
   // связки: у администратора - весь каталог, у пользователя - подписки
   const combos = useSelector(selectDashboardCombos);
   const category = useSelector((s) => s.dashboard.category);
@@ -37,12 +39,14 @@ function MarketplacesPage() {
           <DashboardControls />
           {category && (
             <>
-              <AnalyticsBlock
-                level="category"
-                headerLabel="Категория"
-                fixedLevelKey={category}
-                fixedLevelKeyLabel={CATEGORY_LABELS[category] || category}
-              />
+              {categoryDynamics && (
+                <AnalyticsBlock
+                  level="category"
+                  headerLabel="Категория"
+                  fixedLevelKey={category}
+                  fixedLevelKeyLabel={CATEGORY_LABELS[category] || category}
+                />
+              )}
               <AnalyticsBlock level="subcategory" headerLabel="Подкатегория" />
               <ProdSpecsBlock />
               <SearchDynamicsBlock />

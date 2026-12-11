@@ -1,7 +1,6 @@
-// ---------- График группы: три линии цен по пересчётам и цены всех карточек группы ----------
+// ---------- График группы: три линии цен по пересчётам ----------
 // Линии группы: «Низкая» (25-й процентиль), «Средняя» (медиана), «Средне-высокая» (75-й
-// процентиль) - по точке на каждый пересчёт. Цены карточек - тонкие серые линии замеров;
-// при наведении карточка выделяется, подсказка называет её.
+// процентиль) - по точке на каждый пересчёт.
 import { useState } from 'react';
 import { QUERY_GROUPS_LABELS as L } from '../../constants/labels';
 import { fmtRub } from '../../utils/format';
@@ -44,10 +43,9 @@ function niceTop(value) {
   return nice * exp;
 }
 
-// history - ответ /history; series - [{ sku, name, points: [{ ms, price }] }]
-function GroupPriceChart({ history, series, periodFrom, periodTo }) {
+// history - ответ /history
+function GroupPriceChart({ history, periodFrom, periodTo }) {
   const [tooltip, setTooltip] = useState(null);
-  const [hovered, setHovered] = useState(null);
 
   const from = periodFrom.getTime();
   const to = periodTo.getTime();
@@ -56,14 +54,9 @@ function GroupPriceChart({ history, series, periodFrom, periodTo }) {
   const groupPoints = history
     .map((h) => ({ ...h, ms: new Date(h.calculated_at).getTime() }))
     .filter((h) => inRange(h.ms));
-  const cards = series
-    .map((s) => ({ ...s, points: s.points.filter((p) => inRange(p.ms)) }))
-    .filter((s) => s.points.length > 0);
 
-  const prices = [
-    ...cards.flatMap((s) => s.points.map((p) => p.price)),
-    ...groupPoints.flatMap((h) => LINES.map((l) => h[l.key]).filter((v) => v !== null && v !== undefined)),
-  ];
+  const prices = groupPoints.flatMap(
+    (h) => LINES.map((l) => h[l.key]).filter((v) => v !== null && v !== undefined));
   if (prices.length === 0 || to <= from) {
     return <p className={styles.muted}>{L.chartEmpty}</p>;
   }
@@ -100,9 +93,6 @@ function GroupPriceChart({ history, series, periodFrom, periodTo }) {
             <span className={styles.legendLine} style={{ background: l.color }} />{l.label}
           </span>
         ))}
-        <span className={styles.legendItem}>
-          <span className={`${styles.legendLine} ${styles.legendCard}`} />{L.cardLines}
-        </span>
       </div>
 
       <svg className={styles.svg} viewBox={`0 0 ${W} ${H}`}>
@@ -127,22 +117,6 @@ function GroupPriceChart({ history, series, periodFrom, periodTo }) {
         ))}
 
         <g clipPath="url(#group-chart-clip)">
-          {cards.map((s) => {
-            const pts = s.points.map((p) => `${x(p.ms).toFixed(1)},${y(p.price).toFixed(1)}`).join(' ');
-            return (
-              <g key={s.sku}>
-                <polyline points={pts}
-                  className={hovered === s.sku ? styles.cardLineActive : styles.cardLine} />
-                <polyline points={pts} className={styles.cardHit}
-                  onMouseEnter={(e) => {
-                    setHovered(s.sku);
-                    show(e, '--text-muted', <div>{s.name || s.sku}</div>);
-                  }}
-                  onMouseLeave={() => { setHovered(null); hide(); }} />
-              </g>
-            );
-          })}
-
           {LINES.map((l) => {
             const pts = groupPoints.filter((h) => h[l.key] !== null && h[l.key] !== undefined);
             return (

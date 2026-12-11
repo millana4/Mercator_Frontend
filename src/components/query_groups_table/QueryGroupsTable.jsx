@@ -1,13 +1,11 @@
 // ---------- Блок «Товарные группы»: таблица групп пользователя с ценами и раскрытием ----------
 // Колонки: 2, 3 и 4 уровень, дата пересчёта цен, три цены - Низкая (25-й процентиль),
 // Средняя (медиана), Средне-высокая (75-й процентиль). «Подробнее» раскрывает график
-// (три линии группы по пересчётам и цены всех карточек) и список карточек группы.
+// (три линии группы по пересчётам) и список карточек группы.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import {
-  getCardMeasurements, getQueryGroupCards, getQueryGroupHistory, getQueryGroups,
-} from '../../services/api';
+import { getQueryGroupCards, getQueryGroupHistory, getQueryGroups } from '../../services/api';
 import { QUERY_GROUPS_LABELS as L } from '../../constants/labels';
 import { getCardPeriodRange, getPeriodRange } from '../../utils/analytics';
 import { fmtDateTimeShort, fmtRub } from '../../utils/format';
@@ -16,29 +14,10 @@ import GroupPriceChart from '../group_price_chart/GroupPriceChart';
 import styles from './QueryGroupsTable.module.css';
 
 const NO_GROUPS = [];
-const MEASUREMENTS_PARALLEL = 6;   // карточек, по которым замеры запрашиваются одновременно
-
-// Замеры цен каждой карточки за период: [{ sku, name, points: [{ ms, price }] }]
-async function loadSeries(cards, from, to) {
-  const out = [];
-  for (let i = 0; i < cards.length; i += MEASUREMENTS_PARALLEL) {
-    const chunk = cards.slice(i, i + MEASUREMENTS_PARALLEL);
-    const parts = await Promise.all(chunk.map((c) => getCardMeasurements(c.sku, from, to).catch(() => [])));
-    chunk.forEach((c, j) => out.push({
-      sku: c.sku,
-      name: c.name,
-      points: parts[j]
-        .filter((m) => m.price !== null && m.price !== undefined)
-        .map((m) => ({ ms: new Date(m.parsed_at).getTime(), price: m.price }))
-        .sort((a, b) => a.ms - b.ms),
-    }));
-  }
-  return out;
-}
 
 // Раскрытая группа: график и список карточек
 function GroupDetails({ group, periodFrom, periodTo, onHide }) {
-  const requestKey = `${group.id}|${periodFrom.getTime()}|${periodTo.getTime()}`;
+  const requestKey = group.id;      // история и состав от периода графика не зависят
   const [loaded, setLoaded] = useState({ key: null, data: null });
 
   useEffect(() => {
@@ -48,23 +27,22 @@ function GroupDetails({ group, periodFrom, periodTo, onHide }) {
         const [history, cards] = await Promise.all([
           getQueryGroupHistory(group.id), getQueryGroupCards(group.id),
         ]);
-        const series = await loadSeries(cards, periodFrom, periodTo);
-        if (!cancelled) setLoaded({ key: requestKey, data: { history, cards, series } });
+        if (!cancelled) setLoaded({ key: requestKey, data: { history, cards } });
       } catch {
         if (!cancelled) setLoaded({ key: requestKey, data: false });
       }
     })();
     return () => { cancelled = true; };
-  }, [group.id, periodFrom, periodTo, requestKey]);
+  }, [group.id, requestKey]);
 
   const ready = loaded.key === requestKey;
   if (!ready) return <p className={styles.muted}>{L.loading}</p>;
   if (!loaded.data) return <p className={styles.muted}>{L.error}</p>;
-  const { history, cards, series } = loaded.data;
+  const { history, cards } = loaded.data;
 
   return (
     <div className={styles.details}>
-      <GroupPriceChart history={history} series={series} periodFrom={periodFrom} periodTo={periodTo} />
+      <GroupPriceChart history={history} periodFrom={periodFrom} periodTo={periodTo} />
       <h4 className={styles.cardsTitle}>{L.cardsTitle}</h4>
       {cards.length === 0 && <p className={styles.muted}>{L.noCards}</p>}
       <ul className={styles.cards}>
@@ -103,7 +81,7 @@ function QueryGroupsTable() {
   }, [category, marketplace, geo, requestKey]);
 
   // Период графиков - общий с дашбордом, правая граница - текущий момент (как у ниш).
-  // Мемоизирован: новые объекты дат на каждой отрисовке перезапускали бы загрузку замеров.
+  // Мемоизирован: новые объекты дат на каждой отрисовке перерисовывали бы график заново.
   const cardPeriod = useMemo(
     () => getCardPeriodRange(getPeriodRange(period, customFrom, customTo, []), period),
     [period, customFrom, customTo]);
